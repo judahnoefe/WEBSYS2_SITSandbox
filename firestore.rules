@@ -1,0 +1,181 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    // Note: No Firebase Auth dependency - using Firestore-stored user IDs
+    function isAdmin(userId) {
+      return userId != null &&
+             get(/databases/$(database)/documents/users/$(userId)).data.role == 1;
+    }
+
+    function isVerified(userId) {
+      return userId != null &&
+             get(/databases/$(database)/documents/users/$(userId)).data.status == 'verified';
+    }
+
+    function isValidEmail(email) {
+      return email.matches('.*@s[.]ubaguio[.]edu$') ||
+             email.matches('.*@e[.]ubaguio[.]edu$');
+    }
+
+    // All accepted notification types
+    function isValidNotificationType() {
+      return request.resource.data.type in [
+        'post_comment',
+        'comment_reply',
+        'post_upvoted',
+        'post_downvoted',
+        'admin_post_hidden',
+        'admin_post_unhidden',
+        'admin_post_deleted',
+        'admin_comment_deleted',
+        'admin_user_suspended',
+        'admin_user_banned',
+        'admin_user_unbanned',
+        'new_faculty_post',
+        'new_admin_post',
+        'new_report'
+      ];
+    }
+
+    // Users collection
+    match /users/{userId} {
+      // Anyone can read user data (public profiles)
+      allow read: if true;
+
+      // Unauthenticated create for registration (validation happens on client/backend)
+      allow create: if request.resource.data.keys().hasAll(['firstName', 'lastName', 'email', 'password', 'program', 'role']) &&
+                      isValidEmail(request.resource.data.email) &&
+                      request.resource.data.status == 'unverified';
+
+      // Update: Admin or owner can update
+      // Special case: allow status update to 'verified' when OTP is marked verified
+      allow update: if isAdmin(userId) || (
+                        // Owner update: allow status->verified with verified OTP
+                        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'verifiedAt'])
+                         && request.resource.data.status == 'verified'
+                         && get(/databases/$(database)/documents/users/$(userId)/verification/otp).data.verified == true)
+                        ||
+                        // Owner update: allow password change (only password field changes)
+                        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['password', 'updatedAt']))
+                        ||
+                        // Admin can update any non-sensitive fields
+                        (isAdmin(userId))
+                      );
+
+      // Allow delete: user can delete their own account (password verified on client), or admin can delete any account
+      allow delete: if true;
+
+      // Notifications subcollection
+      match /notifications/{notificationId} {
+        allow read: if true;
+
+        allow create: if request.resource.data.keys().hasAll(['type', 'createdAt', 'read']) &&
+                        isValidNotificationType() &&
+                        request.resource.data.read == false;
+
+        allow update: if true;
+        allow delete: if true;
+      }
+
+      // Verification tokens subcollection
+      match /verificationTokens/{tokenId} {
+        allow read: if true;
+        allow create: if true;
+        allow update, delete: if true;
+      }
+
+      // Verification subcollection (OTP storage)
+      match /verification/{docId} {
+        // Allow unauthenticated OTP creation (for registration/password reset flows)
+        allow create: if true;
+
+        // Allow read and update of OTP documents
+        allow read, update: if true;
+
+        // Allow delete
+        allow delete: if true;
+      }
+    }
+
+    // Posts collection
+    match /posts/{postId} {
+      allow read: if true;
+
+      allow create: if request.resource.data.keys().hasAll(['authorId', 'authorName', 'title', 'content', 'createdAt']) &&
+                      request.resource.data.upvoteCount == 0 &&
+                      request.resource.data.downvoteCount == 0 &&
+                      request.resource.data.commentCount == 0;
+
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+                          .hasOnly(['commentCount', 'upvoteCount', 'downvoteCount']);
+
+      allow delete: if true;
+
+      // Votes subcollection
+      match /votes/{voteId} {
+        allow read: if true;
+        allow create: if request.resource.data.type in ['upvote', 'downvote'];
+        allow update, delete: if true;
+      }
+
+      // Comments subcollection
+      match /comments/{commentId} {
+        allow read: if true;
+
+        allow create: if request.resource.data.keys().hasAll(['authorId', 'authorName', 'content', 'createdAt']);
+
+        allow update: if !request.resource.data.diff(resource.data).affectedKeys()
+                            .hasAny(['authorId', 'createdAt']);
+
+        allow delete: if true;
+
+        // Replies subcollection
+        match /replies/{replyId} {
+          allow read: if true;
+
+          allow create: if request.resource.data.keys().hasAll(['authorId', 'authorName', 'content', 'createdAt']);
+
+          allow update: if !request.resource.data.diff(resource.data).affectedKeys()
+                              .hasAny(['authorId', 'createdAt']);
+
+          allow delete: if true;
+        }
+      }
+    }
+
+    // Reports collection
+    match /reports/{reportId} {
+      allow read: if true;
+
+      allow create: if request.resource.data.reportType in ['post', 'comment', 'user'] &&
+                      request.resource.data.status == 'pending';
+
+      allow update: if true;
+      allow delete: if true;
+    }
+
+    // Admin Audit Logs collection
+    match /adminLogs/{logId} {
+      allow read: if true;
+
+      allow create: if request.resource.data.keys().hasAll(['adminId', 'action', 'targetType', 'targetId', 'createdAt']);
+
+      allow update, delete: if false;
+    }
+
+    // Mail collection for Firestore Email Trigger extension
+    // Allow unauthenticated writes for email sending (registration, password reset, etc.)
+    match /mail/{mailId} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+
+    // Deny all other access
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

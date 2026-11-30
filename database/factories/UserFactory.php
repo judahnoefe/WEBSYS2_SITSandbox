@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Program;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -12,34 +13,45 @@ use Illuminate\Support\Str;
  */
 class UserFactory extends Factory
 {
-    /**
-     * The current password being used by the factory.
-     */
     protected static ?string $password;
 
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
+    /** Default state is a student with an @s.ubaguio.edu address. */
     public function definition(): array
     {
+        $first = fake()->firstName();
+        $last = fake()->lastName();
+
         return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
+            'first_name' => $first,
+            'last_name' => $last,
+            'email' => Str::lower(Str::ascii($first.'.'.$last)).fake()->unique()->numberBetween(10, 9999).'@s.ubaguio.edu',
+            'program_id' => Program::factory(),
+            'role' => User::ROLE_STUDENT,
+            'status' => 'verified',
             'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
+            'password' => static::$password ??= Hash::make('Password1!'),
             'remember_token' => Str::random(10),
         ];
     }
 
-    /**
-     * Indicate that the model's email address should be unverified.
-     */
     public function unverified(): static
     {
+        return $this->state(['email_verified_at' => null]);
+    }
+
+    public function educator(): static
+    {
         return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
+            'role' => User::ROLE_EDUCATOR,
+            'email' => str_replace('@s.ubaguio.edu', '@e.ubaguio.edu', $attributes['email']),
+        ]);
+    }
+
+    public function admin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => User::ROLE_ADMIN,
+            'email' => str_replace('@s.ubaguio.edu', '@e.ubaguio.edu', $attributes['email']),
         ]);
     }
 }

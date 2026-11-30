@@ -13,8 +13,18 @@ return new class extends Migration
     {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
+            $table->string('first_name', 60);
+            $table->string('last_name', 60);
             $table->string('email')->unique();
+            // A program cannot be deleted while students are still enrolled in it.
+            $table->foreignId('program_id')->constrained()->restrictOnDelete();
+            // 1 = Administrator, 2 = Educator, 3 = Student (same values as the mobile app).
+            $table->unsignedTinyInteger('role')->default(3);
+            // verified | suspended | banned
+            $table->string('status', 20)->default('verified');
+            // Set when an admin suspends the account; the suspension ends automatically after this time.
+            $table->timestamp('suspended_until')->nullable();
+            $table->string('status_reason', 300)->nullable();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();

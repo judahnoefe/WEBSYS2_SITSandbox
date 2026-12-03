@@ -1,7 +1,7 @@
 <x-layout :title="$post->title">
     @php
         $viewer = auth()->user();
-        $canManage = $viewer && ($viewer->id === $post->user_id || $viewer->isAdmin());
+        $canManage = $viewer?->can('manage-post', $post) ?? false;
         $canInteract = $viewer && $viewer->hasVerifiedEmail() && $post->isApproved();
     @endphp
 
@@ -18,9 +18,9 @@
                         @if ($post->is_anonymous)
                             Anonymous
                             {{-- BR-02: admins can see who wrote an anonymous post. --}}
-                            @if ($viewer?->isAdmin())
+                            @can('admin')
                                 <a href="{{ route('admin.users.show', $post->user) }}" class="text-xs font-normal text-slate-500 underline">(by {{ $post->user->full_name }})</a>
-                            @endif
+                            @endcan
                         @else
                             <a href="{{ route('users.show', $post->user) }}" class="hover:text-brand-600">{{ $post->author_name }}</a>
                             <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-600">{{ $post->user->role_label }}</span>
@@ -73,12 +73,14 @@
             <x-vote-buttons :post="$post" :user-vote="$userVote" />
 
             <div class="flex flex-wrap gap-2">
-                @if (! $post->isApproved() && $viewer?->isAdmin())
-                    <form method="POST" action="{{ route('posts.approve', $post) }}">
-                        @csrf
-                        @method('PATCH')
-                        <button type="submit" class="btn btn-primary">Approve</button>
-                    </form>
+                @if (! $post->isApproved())
+                    @can('admin')
+                        <form method="POST" action="{{ route('posts.approve', $post) }}">
+                            @csrf
+                            @method('PATCH')
+                            <button type="submit" class="btn btn-primary">Approve</button>
+                        </form>
+                    @endcan
                 @endif
 
                 @if ($canManage)
@@ -170,14 +172,14 @@
                             </span>
                         </p>
 
-                        @if ($isOwnComment || $viewer?->isAdmin())
+                        @can('delete-comment', $comment)
                             <form method="POST" action="{{ route('comments.destroy', $comment) }}"
                                 onsubmit="return confirm('Delete this comment?');">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="text-xs font-semibold text-red-600 hover:underline">Delete</button>
                             </form>
-                        @endif
+                        @endcan
                     </div>
                     <p class="whitespace-pre-line text-sm text-slate-700">{{ $comment->content }}</p>
 

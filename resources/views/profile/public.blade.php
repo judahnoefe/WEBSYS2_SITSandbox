@@ -14,9 +14,9 @@
             </div>
         </div>
 
-        @if (auth()->user()?->isAdmin())
+        @can('admin')
             <a href="{{ route('admin.users.show', $user) }}" class="btn btn-secondary">Manage user</a>
-        @endif
+        @endcan
     </section>
 
     <h2 class="mb-4 text-xl font-bold">Posts</h2>

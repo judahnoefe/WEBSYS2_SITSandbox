@@ -150,6 +150,27 @@ class DatabaseSeeder extends Seeder
         $dismissed->forceFill(['status' => 'dismissed', 'handled_by' => $admin->id, 'handled_at' => now()->subHour()])->save();
         AdminAction::record($admin, 'report_dismissed', "Dismissed report #{$dismissed->id} on post #{$framework->id}.");
 
+        // Older reports an admin already reviewed and dismissed, spread over other posts.
+        $reviewed = [
+            ['Misinformation or false content', 'The deadline in this post looks wrong.'],
+            ['Inappropriate or offensive content', 'Tone felt rude to me.'],
+            ['Harassment or bullying', 'Seems aimed at a classmate.'],
+            ['Other', 'Duplicate of an older question.'],
+            ['Spam or off-topic', 'Not related to SIT.'],
+            ['Privacy violation / doxxing', 'Mentions a section schedule.'],
+        ];
+        $otherPosts = $posts->where('approval_status', 'approved')
+            ->reject(fn (Post $post) => in_array($post->id, [$spam->id, $framework->id], true))
+            ->values();
+
+        foreach ($reviewed as $i => [$reason, $details]) {
+            $post = $otherPosts[$i % $otherPosts->count()];
+            $report = new Report(['reason' => $reason, 'details' => $details]);
+            $report->post()->associate($post);
+            $report->reporter()->associate($users->where('id', '!=', $post->user_id)->random());
+            $report->forceFill(['status' => 'dismissed', 'handled_by' => $admin->id, 'handled_at' => now()->subDays($i + 1)])->save();
+        }
+
         // ---- Notifications for the demo accounts ------------------------
         $admin->notify(new ActivityNotification('new_report', "New report on “{$spam->title}”: Spam or off-topic.", route('admin.reports.index')));
         $student->notify(new ActivityNotification('new_announcement', "New announcement from {$educator->full_name}: “Reminder: Capstone proposal defense schedule”", route('posts.show', $posts[3])));

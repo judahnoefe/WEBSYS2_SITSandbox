@@ -5,9 +5,9 @@
             <p class="text-sm text-slate-600">Browse the board by the author's program.</p>
         </div>
 
-        @if (auth()->user()?->isAdmin())
+        @can('admin')
             <a href="{{ route('programs.create') }}" class="btn btn-primary">New program</a>
-        @endif
+        @endcan
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2">
@@ -22,7 +22,7 @@
                     · {{ $program->posts_count }} {{ Str::plural('post', $program->posts_count) }}
                 </p>
 
-                @if (auth()->user()?->isAdmin())
+                @can('admin')
                     <div class="mt-4 flex gap-3 border-t border-slate-100 pt-3 text-sm font-semibold">
                         <a href="{{ route('programs.edit', $program) }}" class="text-brand-600 hover:underline">Edit</a>
                         <form method="POST" action="{{ route('programs.destroy', $program) }}"
@@ -32,7 +32,7 @@
                             <button type="submit" class="text-red-600 hover:underline">Delete</button>
                         </form>
                     </div>
-                @endif
+                @endcan
             </article>
         @empty
             <p class="text-sm text-slate-500">No programs have been added yet.</p>

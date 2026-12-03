@@ -2,7 +2,6 @@
 
 @php
     $navLink = fn (bool $active) => 'hover:text-brand-600'.($active ? ' text-brand-600' : '');
-    $unread = auth()->check() ? auth()->user()->unreadNotifications()->count() : 0;
 @endphp
 
 <!doctype html>
@@ -34,9 +33,9 @@
                 <a href="{{ route('programs.index') }}" class="{{ $navLink(request()->routeIs('programs.*')) }}">Programs</a>
 
                 @auth
-                    @if (auth()->user()->isAdmin())
+                    @can('admin')
                         <a href="{{ route('admin.dashboard') }}" class="{{ $navLink(request()->routeIs('admin.*')) }}">Admin</a>
-                    @endif
+                    @endcan
 
                     <a href="{{ route('notifications.index') }}" class="relative {{ $navLink(request()->routeIs('notifications.*')) }}">
                         Notifications
@@ -102,7 +101,7 @@
                 School of Information Technology
                 {{-- Development aid: how many database queries this page ran. --}}
                 @if (config('app.debug'))
-                    · <span title="Database queries run by this page">{{ count(DB::getQueryLog()) }} queries</span>
+                    · <span title="Database queries run by this page">{{ count(DB::getQueryLog()) }} {{ Str::plural('query', count(DB::getQueryLog())) }}</span>
                 @endif
             </span>
         </div>

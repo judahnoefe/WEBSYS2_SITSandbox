@@ -123,7 +123,7 @@ The seeder also creates the following:
 - 16 posts. Some are pending, anonymous, or pinned.
 - 18 tags.
 - Comments and votes.
-- Open and dismissed reports.
+- 10 reports: 3 open on a spam post, 7 already dismissed.
 - Notifications and audit-log entries.
 
 ## Screenshots
@@ -160,5 +160,6 @@ php artisan test
 | Form Requests | `app/Http/Requests` |
 | Custom rules: `InstitutionalEmail`, `TagList` | `app/Rules` |
 | Middleware: `EnsureUserIsAdmin` (alias `admin`), `EnsureAccountIsActive` | `app/Http/Middleware` |
+| Gates for `@can` in views (`admin`, `manage-post`, `delete-comment`) and the view composer for the unread-notification count | `app/Providers/AppServiceProvider.php` |
 | Shared layout (`<x-layout>`) and components (`<x-post-card>`, `<x-vote-buttons>`, …) | `resources/views/components` |
 | Form partials shared by create and edit | `resources/views/posts/_form.blade.php`, `resources/views/programs/_form.blade.php` |
